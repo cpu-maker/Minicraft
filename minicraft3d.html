@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>MiniCraft 3D</title>
+<style>
+body{
+margin:0;
+overflow:hidden;
+background:black;
+font-family:Arial;
+}
+
+#ui{
+position:fixed;
+top:10px;
+left:10px;
+color:white;
+background:rgba(0,0,0,0.6);
+padding:10px;
+border-radius:6px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+Click to lock mouse<br>
+WASD = move<br>
+Mouse = look<br>
+Left Click = break block<br>
+Right Click = place block
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+
+let scene = new THREE.Scene()
+
+let camera = new THREE.PerspectiveCamera(
+75,
+window.innerWidth/window.innerHeight,
+0.1,
+1000
+)
+
+let renderer = new THREE.WebGLRenderer()
+renderer.setSize(window.innerWidth,window.innerHeight)
+document.body.appendChild(renderer.domElement)
+
+let light = new THREE.DirectionalLight(0xffffff,1)
+light.position.set(10,20,10)
+scene.add(light)
+
+scene.add(new THREE.AmbientLight(0x888888))
+
+let blockGeo = new THREE.BoxGeometry(1,1,1)
+
+let materials = {
+grass: new THREE.MeshLambertMaterial({color:0x55aa55}),
+dirt: new THREE.MeshLambertMaterial({color:0x8b4513}),
+stone: new THREE.MeshLambertMaterial({color:0x888888})
+}
+
+let blocks = []
+
+function createBlock(x,y,z,type="grass"){
+
+let block = new THREE.Mesh(blockGeo, materials[type])
+block.position.set(x,y,z)
+
+scene.add(block)
+blocks.push(block)
+
+}
+
+for(let x=-10;x<10;x++){
+for(let z=-10;z<10;z++){
+createBlock(x,0,z,"grass")
+}
+}
+
+camera.position.y = 2
+
+let velocity = {x:0,z:0}
+let speed = 0.08
+
+let keys = {}
+
+document.addEventListener("keydown",e=>{
+keys[e.key.toLowerCase()] = true
+})
+
+document.addEventListener("keyup",e=>{
+keys[e.key.toLowerCase()] = false
+})
+
+document.body.addEventListener("click",()=>{
+document.body.requestPointerLock()
+})
+
+let yaw = 0
+let pitch = 0
+
+document.addEventListener("mousemove",e=>{
+
+if(document.pointerLockElement === document.body){
+
+yaw -= e.movementX * 0.002
+pitch -= e.movementY * 0.002
+
+pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2,pitch))
+
+camera.rotation.set(pitch,yaw,0)
+
+}
+
+})
+
+let raycaster = new THREE.Raycaster()
+
+document.addEventListener("mousedown",e=>{
+
+raycaster.setFromCamera({x:0,y:0},camera)
+
+let intersects = raycaster.intersectObjects(blocks)
+
+if(intersects.length > 0){
+
+let hit = intersects[0]
+let block = hit.object
+
+if(e.button === 0){
+
+scene.remove(block)
+blocks.splice(blocks.indexOf(block),1)
+
+}
+
+if(e.button === 2){
+
+let normal = hit.face.normal
+
+createBlock(
+block.position.x + normal.x,
+block.position.y + normal.y,
+block.position.z + normal.z,
+"dirt"
+)
+
+}
+
+}
+
+})
+
+document.addEventListener("contextmenu",e=>e.preventDefault())
+
+function updateMovement(){
+
+let dir = new THREE.Vector3()
+
+camera.getWorldDirection(dir)
+
+let right = new THREE.Vector3()
+right.crossVectors(camera.up,dir).normalize()
+
+if(keys["w"]){
+camera.position.addScaledVector(dir,speed)
+}
+
+if(keys["s"]){
+camera.position.addScaledVector(dir,-speed)
+}
+
+if(keys["a"]){
+camera.position.addScaledVector(right,speed)
+}
+
+if(keys["d"]){
+camera.position.addScaledVector(right,-speed)
+}
+
+}
+
+function animate(){
+
+requestAnimationFrame(animate)
+
+updateMovement()
+
+renderer.render(scene,camera)
+
+}
+
+animate()
+
+</script>
+
+</body>
+</html>
